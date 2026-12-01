@@ -164,28 +164,30 @@ export function Topbar() {
             ) : null}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-80">
-            <DropdownMenuLabel>
-              Notificaciones fiscales ({totalAlerts})
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {DEMO_CLIENTS.filter((c) => c.pendingAlerts > 0).map((c) => (
-              <DropdownMenuItem
-                key={c.id}
-                onClick={() => router.push("/conciliacion")}
-                className="flex flex-col items-start gap-0.5"
-              >
-                <span className="text-xs font-medium">
-                  {c.rfc} — {plural(c.pendingAlerts, "alerta PUE", "alertas PUE")}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  {c.razonSocial} · CFDIs PUE sin flujo bancario detectado
-                </span>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>
+                Notificaciones fiscales ({totalAlerts})
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {DEMO_CLIENTS.filter((c) => c.pendingAlerts > 0).map((c) => (
+                <DropdownMenuItem
+                  key={c.id}
+                  onClick={() => router.push("/conciliacion")}
+                  className="flex flex-col items-start gap-0.5"
+                >
+                  <span className="text-xs font-medium">
+                    {c.rfc} — {plural(c.pendingAlerts, "alerta PUE", "alertas PUE")}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {c.razonSocial} · CFDIs PUE sin flujo bancario detectado
+                  </span>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => router.push("/conciliacion")}>
+                Ir a Conciliación
               </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push("/conciliacion")}>
-              Ir a Conciliación
-            </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
 
