@@ -297,20 +297,36 @@ function parseDateWithFormat(
 }
 
 /**
- * Genera hashUnico determinístico (SHA-256) con fecha + concepto + monto + bankAccountId
- * para evitar duplicar movimientos al subir el mismo estado de cuenta dos veces.
+ * Genera hashUnico determinístico (SHA-256) con fecha + concepto + monto + tipo
+ * (ABONO/CARGO) + referencia + bankAccountId para evitar duplicar movimientos
+ * al subir el mismo estado de cuenta dos veces.
+ *
+ * El tipo FORMA PARTE del hash: un CARGO y un ABONO con la misma fecha,
+ * concepto y monto son movimientos distintos y no deben colisionar.
+ * La referencia es opcional ("" cuando el archivo no trae columna de
+ * referencia) pero, cuando existe, también distingue movimientos.
+ *
+ * NOTA: los hashes calculados antes de incluir tipo/referencia NO coinciden
+ * con los calculados después. Si se vuelve a subir un estado de cuenta
+ * importado con la versión anterior, sus filas se importarán como nuevas.
  */
 export function computeBankTransactionHash(params: {
   fechaIso: string;
   concepto: string;
   monto: number;
+  tipo: "ABONO" | "CARGO";
+  referencia?: string;
   bankAccountId: string;
 }): string {
   const normalizedConcepto = params.concepto
     .trim()
     .replace(/\s+/g, " ")
     .toUpperCase();
-  const seed = `${params.fechaIso}|${normalizedConcepto}|${params.monto.toFixed(2)}|${params.bankAccountId}`;
+  const normalizedReferencia = (params.referencia ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toUpperCase();
+  const seed = `${params.fechaIso}|${normalizedConcepto}|${params.monto.toFixed(2)}|${params.tipo}|${normalizedReferencia}|${params.bankAccountId}`;
   return createHash("sha256").update(seed).digest("hex");
 }
 
@@ -423,6 +439,8 @@ export function parseBankTransactionsWithMapping(
       fechaIso: parsedDate.iso,
       concepto,
       monto: roundedMonto,
+      tipo,
+      referencia: refVal,
       bankAccountId,
     });
 
