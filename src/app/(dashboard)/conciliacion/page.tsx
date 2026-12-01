@@ -7,6 +7,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Loader2,
   Play,
   Sparkles,
   Upload,
@@ -32,7 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DEMO_CLIENTS, DEMO_FIRM } from "@/lib/demo-data";
+import { DEMO_CLIENTS, DEMO_FIRM, DEMO_RFC } from "@/lib/demo-data";
 import type { ReconciliationResult } from "@/lib/reconciliation/engine";
 
 interface ReconcileApiResponse {
@@ -48,6 +49,20 @@ function formatMxn(amount: number): string {
     style: "currency",
     currency: "MXN",
   }).format(amount);
+}
+
+function plural(n: number, singular: string, pluralForm: string): string {
+  return `${n} ${n === 1 ? singular : pluralForm}`;
+}
+
+/** Texto exacto de cruces: no inflar "en revisión" como "confirmado". */
+function matchesLabel(summary: ReconciliationResult["summary"]): string {
+  const total = summary.autoMatchedCount + summary.suggestedCount + summary.discrepancyCount;
+  const review = summary.suggestedCount + summary.discrepancyCount;
+  if (review > 0) {
+    return `${plural(total, "cruce", "cruces")} · ${plural(summary.autoMatchedCount, "automático", "automáticos")} · ${plural(review, "en revisión", "en revisión")}`;
+  }
+  return plural(total, "cruce confirmado", "cruces confirmados");
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -72,6 +87,12 @@ export default function ConciliacionPage() {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ReconcileApiResponse | null>(null);
+  const [demoNotice, setDemoNotice] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+
+  const selectedClient =
+    DEMO_CLIENTS.find((c) => c.rfc === selectedRfc) ?? DEMO_CLIENTS[0];
+  const isDemoRfc = selectedRfc === DEMO_RFC;
 
   async function handleXmlUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -95,6 +116,19 @@ export default function ConciliacionPage() {
 
   async function runReconciliation(useDemoData: boolean) {
     setError(null);
+    setExportMessage(null);
+    // El lote demo solo trae datos de DEMO_RFC. Con otro RFC el motor
+    // devuelve 0% porque no hay coincidencias: avisar, no dejar que
+    // parezca un fallo del motor.
+    if (useDemoData && !isDemoRfc) {
+      setDemoNotice(
+        `El lote demo corresponde únicamente al RFC ${DEMO_RFC} (Grupo Industrial Metropolitano). ` +
+          `Para ${selectedRfc} no hay datos demo: el resultado será 0%. ` +
+          `Sube archivos XML y estado de cuenta reales para conciliar este RFC.`
+      );
+    } else {
+      setDemoNotice(null);
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/reconcile", {
@@ -126,6 +160,8 @@ export default function ConciliacionPage() {
     if (!result) return;
     setExporting(true);
     setError(null);
+    setExportMessage(null);
+    const fileName = `ConciliaSAT_${selectedRfc}_${DEMO_FIRM.periodLabel.replace(/\s+/g, "_")}.xlsx`;
     try {
       const client =
         DEMO_CLIENTS.find((c) => c.rfc === selectedRfc) ?? DEMO_CLIENTS[0];
@@ -156,13 +192,25 @@ export default function ConciliacionPage() {
         throw new Error(errBody.error || "Error al exportar el archivo Excel");
       }
 
+      const contentType = res.headers.get("Content-Type") ?? "";
       const blob = await res.blob();
+      if (blob.size === 0 || !contentType.includes("spreadsheet")) {
+        throw new Error(
+          "El servidor no devolvió un archivo Excel válido. Inténtalo de nuevo."
+        );
+      }
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `ConciliaSAT_${client.rfc}_${DEMO_FIRM.periodLabel.replace(/\s+/g, "_")}.xlsx`;
+      a.download = fileName;
+      // El enlace debe estar en el DOM para que la descarga se dispare
+      // en todos los navegadores (antes se hacía click sin anexarlo).
+      document.body.appendChild(a);
       a.click();
+      a.remove();
       URL.revokeObjectURL(url);
+      setExportMessage(`Archivo Excel descargado: ${fileName}`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error al descargar reporte Excel"
@@ -191,8 +239,12 @@ export default function ConciliacionPage() {
             onClick={() => runReconciliation(true)}
             disabled={loading}
           >
-            <Sparkles className="mr-1.5 size-4 text-emerald-700" />
-            Probar con Lote Demo SAT
+            {loading ? (
+              <Loader2 className="mr-1.5 size-4 animate-spin text-emerald-700" />
+            ) : (
+              <Sparkles className="mr-1.5 size-4 text-emerald-700" />
+            )}
+            {loading ? "Conciliando..." : "Probar con Lote Demo SAT"}
           </Button>
           {result ? (
             <Button
@@ -206,6 +258,39 @@ export default function ConciliacionPage() {
           ) : null}
         </div>
       </div>
+
+      {demoNotice ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          <span>{demoNotice}</span>
+        </div>
+      ) : null}
+
+      {exportMessage ? (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+          <span>{exportMessage}</span>
+        </div>
+      ) : null}
+
+      {loading && !result ? (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
+        >
+          <Loader2 className="size-4 animate-spin text-emerald-700" />
+          <span>
+            Conciliando… Analizando los XML del SAT y el estado de cuenta.
+            Esto puede tardar unos segundos con archivos grandes.
+          </span>
+        </div>
+      ) : null}
 
       {/* Configuración de lote */}
       <Card>
@@ -226,6 +311,7 @@ export default function ConciliacionPage() {
               id="rfc-select"
               value={selectedRfc}
               onChange={(e) => setSelectedRfc(e.target.value)}
+              title={selectedClient.razonSocial}
               className="flex h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring"
             >
               {DEMO_CLIENTS.map((c) => (
@@ -234,6 +320,10 @@ export default function ConciliacionPage() {
                 </option>
               ))}
             </select>
+            <p className="text-[11px] leading-snug text-muted-foreground">
+              Lote demo disponible solo para {DEMO_RFC}. Para los demás RFC,
+              sube archivos reales.
+            </p>
             <div className="pt-2">
               <Label htmlFor="tol-mxn" className="text-xs text-muted-foreground">
                 Tolerancia por redondeo / centavos (MXN)
@@ -349,7 +439,7 @@ export default function ConciliacionPage() {
                   {formatMxn(result.reconciliation.summary.matchedAmountMxn)}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {result.reconciliation.matches.length} cruces confirmados/sugeridos
+                  {matchesLabel(result.reconciliation.summary)}
                 </p>
               </CardContent>
             </Card>
@@ -383,7 +473,7 @@ export default function ConciliacionPage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-xs font-medium text-muted-foreground uppercase">
-                  Alertas PUE sin Banco
+                  CFDIs PUE sin Banco
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -392,8 +482,11 @@ export default function ConciliacionPage() {
                   {result.reconciliation.summary.pueSinFlujoCount}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {result.reconciliation.summary.unmatchedBankCount} movimientos
-                  sin CFDI
+                  {plural(
+                    result.reconciliation.summary.unmatchedBankCount,
+                    "movimiento bancario sin CFDI",
+                    "movimientos bancarios sin CFDI"
+                  )}
                 </p>
               </CardContent>
             </Card>
@@ -584,6 +677,15 @@ export default function ConciliacionPage() {
               </Card>
             </TabsContent>
           </Tabs>
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Los CFDIs en “Revisión” requieren confirmación manual antes de
+            considerarlos conciliados. Para conciliar con datos reales, sube
+            los XML del SAT y el estado de cuenta del contribuyente en la
+            sección 1 y usa “Ejecutar Conciliación con Archivos”. El papel de
+            trabajo en Excel se genera con los cruces, CFDIs sin banco y
+            movimientos sin CFDI de este resultado.
+          </p>
         </div>
       ) : (
         <Card className="border-dashed">
@@ -605,9 +707,14 @@ export default function ConciliacionPage() {
               variant="outline"
               size="sm"
               onClick={() => runReconciliation(true)}
+              disabled={loading}
             >
-              <CheckCircle2 className="mr-1.5 size-4 text-emerald-700" />
-              Ejecutar Demo Ahora
+              {loading ? (
+                <Loader2 className="mr-1.5 size-4 animate-spin text-emerald-700" />
+              ) : (
+                <CheckCircle2 className="mr-1.5 size-4 text-emerald-700" />
+              )}
+              {loading ? "Conciliando..." : "Ejecutar Demo Ahora"}
             </Button>
           </CardContent>
         </Card>

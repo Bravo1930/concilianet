@@ -48,6 +48,13 @@ export default function DashboardPage() {
           <p className="text-sm text-muted-foreground">
             Resumen fiscal y avance de conciliación bancaria · {DEMO_FIRM.periodLabel}
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            <Badge variant="secondary" className="mr-1.5">
+              Datos de muestra
+            </Badge>
+            Las cifras de este panel son del despacho demo y pueden diferir
+            del lote demo de Conciliación (4 CFDIs de {DEMO_FIRM.periodLabel}).
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {process.env.NODE_ENV !== "production" ? (

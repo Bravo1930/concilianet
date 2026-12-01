@@ -243,7 +243,7 @@ export default function DashboardTeamPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            Miembros del Despacho ({members.length})
+            Miembros del Despacho ({loading ? "…" : members.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
