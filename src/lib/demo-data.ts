@@ -29,6 +29,14 @@ export const DEMO_FIRM = {
   periodLabel: "Noviembre 2026",
 };
 
+/**
+ * El lote demo (SAMPLE_CFDI_XML_FILES + SAMPLE_BANK_CSV) pertenece
+ * únicamente a este RFC. Si se ejecuta el demo con otro RFC, el motor
+ * no encuentra coincidencias y la tasa cae a 0% — eso es esperado,
+ * no un fallo del motor. La UI debe advertirlo (ver conciliacion/page).
+ */
+export const DEMO_RFC = "GIM190521KP4";
+
 export const DEMO_CLIENTS: DemoClient[] = [
   {
     id: "cli_1",

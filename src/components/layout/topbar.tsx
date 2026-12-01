@@ -32,7 +32,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { SidebarNavContent } from "@/components/layout/app-sidebar";
-import { DEMO_FIRM } from "@/lib/demo-data";
+import { DEMO_CLIENTS, DEMO_FIRM } from "@/lib/demo-data";
 import { cn } from "cn";
 
 interface SessionUserInfo {
@@ -51,6 +51,11 @@ export function Topbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<SessionUserInfo | null>(null);
   const [org, setOrg] = useState<SessionOrgInfo | null>(null);
+
+  // Alertas de muestra (mismo origen que el Panel: DEMO_CLIENTS).
+  const totalAlerts = DEMO_CLIENTS.reduce((acc, c) => acc + c.pendingAlerts, 0);
+  const plural = (n: number, singular: string, pluralForm: string) =>
+    `${n} ${n === 1 ? singular : pluralForm}`;
 
   useEffect(() => {
     let active = true;
@@ -142,15 +147,47 @@ export function Topbar() {
           Mis Clientes (RFCs)
         </Link>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Notificaciones fiscales"
-          className="relative"
-        >
-          <Bell className="size-4" />
-          <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500" />
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Notificaciones fiscales"
+                className="relative"
+              />
+            }
+          >
+            <Bell className="size-4" />
+            {totalAlerts > 0 ? (
+              <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-amber-500" />
+            ) : null}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-80">
+            <DropdownMenuLabel>
+              Notificaciones fiscales ({totalAlerts})
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {DEMO_CLIENTS.filter((c) => c.pendingAlerts > 0).map((c) => (
+              <DropdownMenuItem
+                key={c.id}
+                onClick={() => router.push("/conciliacion")}
+                className="flex flex-col items-start gap-0.5"
+              >
+                <span className="text-xs font-medium">
+                  {c.rfc} — {plural(c.pendingAlerts, "alerta PUE", "alertas PUE")}
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {c.razonSocial} · CFDIs PUE sin flujo bancario detectado
+                </span>
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push("/conciliacion")}>
+              Ir a Conciliación
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <DropdownMenu>
           <DropdownMenuTrigger

@@ -899,7 +899,7 @@ export default function DashboardClientsPage() {
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">
-              Cartera de Contribuyentes ({clients.length})
+              Cartera de Contribuyentes ({loading ? "…" : clients.length})
             </CardTitle>
             <CardDescription>
               Administra los RFCs del despacho y configura sus cuentas
